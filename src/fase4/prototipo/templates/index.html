@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CardioIA · Assistente Cardiológico Virtual</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28s-11-6.6-11-15a6 6 0 0 1 11-3.3A6 6 0 0 1 27 13c0 8.4-11 15-11 15z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 16h6l2-4 3 8 2-4h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <div>
+      <strong>CardioIA</strong>
+      <span>Assistente Cardiológico Virtual · Fase 4</span>
+    </div>
+  </div>
+  <p class="topo-desc">Triagem de <b>cardiomegalia</b> em radiografias de tórax com redes neurais convolucionais</p>
+</header>
+
+<main class="grade">
+  <!-- ===================== ENVIO ===================== -->
+  <section class="painel envio">
+    <h2>1 · Envie uma radiografia</h2>
+    <form action="{{ url_for('analisar') }}" method="post" enctype="multipart/form-data" id="form-envio">
+      <label class="zona" id="zona">
+        <input type="file" name="imagem" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff" id="arquivo" required>
+        <span class="zona-icone">⬆</span>
+        <span class="zona-texto" id="zona-texto">Arraste a imagem aqui ou <u>clique para escolher</u></span>
+        <span class="zona-dica">PNG, JPG, BMP ou TIFF · radiografia frontal (PA/AP)</span>
+      </label>
+      <button type="submit" class="botao">Analisar radiografia</button>
+    </form>
+
+    {% if exemplos %}
+    <h3>…ou teste com um exemplo do conjunto de teste</h3>
+    <form action="{{ url_for('analisar') }}" method="post" class="exemplos">
+      {% for ex in exemplos %}
+      <button name="exemplo" value="{{ ex }}" title="{{ ex }}">
+        <img src="{{ url_for('static', filename='exemplos/' ~ ex) }}" alt="{{ ex }}" loading="lazy">
+        <span class="etq {{ 'etq-c' if ex.startswith('cardio') else 'etq-n' }}">{{ 'cardiomegalia' if ex.startswith('cardio') else 'normal' }}</span>
+      </button>
+      {% endfor %}
+    </form>
+    <p class="nota">A etiqueta mostra o rótulo real do exemplo, para comparar com a resposta dos modelos.</p>
+    {% endif %}
+
+    {% if metadata %}
+    <details class="sobre">
+      <summary>Sobre os modelos</summary>
+      <p>{{ metadata.tarefa }}. Imagens {{ metadata.img_size }}×{{ metadata.img_size }} px com realce de contraste (CLAHE).
+         Treino: {{ metadata.dataset.treino }} · validação: {{ metadata.dataset.validacao }} · teste: {{ metadata.dataset.teste }} imagens.</p>
+      <table class="metricas">
+        <tr><th>Modelo</th><th>Acurácia</th><th>Recall</th><th>Precisão</th><th>F1</th><th>AUC</th></tr>
+        {% for chave, m in metadata.modelos.items() %}
+        <tr><td>{{ m.nome }}</td>
+          <td>{{ '%.1f'|format(m.metricas_teste.acuracia*100) }}%</td>
+          <td>{{ '%.1f'|format(m.metricas_teste.recall*100) }}%</td>
+          <td>{{ '%.1f'|format(m.metricas_teste.precisao*100) }}%</td>
+          <td>{{ '%.3f'|format(m.metricas_teste.f1) }}</td>
+          <td>{{ '%.3f'|format(m.metricas_teste.auc_roc) }}</td></tr>
+        {% endfor %}
+      </table>
+      {% if metadata.modo_teste %}<p class="alerta-mini">⚠ Modelos gerados em modo de teste com dados sintéticos. Treine no Colab para obter os modelos reais.</p>{% endif %}
+    </details>
+    {% endif %}
+  </section>
+
+  <!-- ===================== RESULTADO ===================== -->
+  <section class="painel resultado">
+    <h2>2 · Resultado</h2>
+
+    {% if erro %}<div class="alerta">{{ erro }}</div>{% endif %}
+
+    {% if erro_modelos and not analise %}
+    <div class="alerta">
+      <b>Modelos não carregados.</b> {{ erro_modelos }}<br>
+      Execute o notebook <code>02_classificacao_cnn.ipynb</code> e copie <code>metadata.json</code> e os arquivos
+      <code>.keras</code> para <code>src/fase4/prototipo/modelos/</code>. Depois reinicie o servidor.
+    </div>
+    {% endif %}
+
+    {% if analise %}
+      {% set principal = analise.resultados[0] %}
+      <div class="veredito {{ 'v-pos' if principal.classe == 'cardiomegalia' else 'v-neg' }}">
+        <div>
+          <span class="v-rotulo">{{ principal.rotulo }}</span>
+          <span class="v-sub">{{ principal.nome }} · probabilidade {{ '%.1f'|format(principal.probabilidade*100) }}% · firmeza {{ principal.firmeza }}</span>
+        </div>
+        <span class="v-conc">{% if analise.concordancia %}✔ os dois modelos concordam{% else %}⚠ os modelos discordam: revisar com atenção{% endif %}</span>
+      </div>
+      <p class="arquivo">{{ nome_arquivo }} · entrada {{ analise.entrada.largura }}×{{ analise.entrada.altura }} px ({{ analise.entrada.tipo }}) · {{ analise.tempo_ms }} ms</p>
+
+      <div class="imagens">
+        <figure><img src="{{ analise.original }}" alt="Radiografia original"><figcaption>Original</figcaption></figure>
+        <figure><img src="{{ analise.processada }}" alt="Imagem pré-processada"><figcaption>Pré-processada (224 px, CLAHE)</figcaption></figure>
+      </div>
+
+      <div class="cartoes">
+      {% for r in analise.resultados %}
+        <article class="cartao">
+          <header>
+            <h3>{{ r.nome }}{% if r.recomendado %} <span class="selo">recomendado</span>{% endif %}</h3>
+            <span class="pilula {{ 'p-pos' if r.classe == 'cardiomegalia' else 'p-neg' }}">{{ r.rotulo }}</span>
+          </header>
+          <div class="barra" role="img" aria-label="Probabilidade {{ '%.1f'|format(r.probabilidade*100) }}%">
+            <div class="barra-valor {{ 'b-pos' if r.classe == 'cardiomegalia' else 'b-neg' }}" style="width: {{ '%.1f'|format(r.probabilidade*100) }}%"></div>
+            <div class="barra-limiar" style="left: {{ '%.1f'|format(r.limiar*100) }}%" title="limiar {{ '%.2f'|format(r.limiar) }}"></div>
+          </div>
+          <div class="barra-legenda">
+            <span>P(cardiomegalia) = <b>{{ '%.1f'|format(r.probabilidade*100) }}%</b></span>
+            <span>limiar {{ '%.2f'|format(r.limiar) }} · firmeza {{ r.firmeza }}</span>
+          </div>
+          <figure class="gradcam"><img src="{{ r.gradcam }}" alt="Grad-CAM"><figcaption>Grad-CAM: regiões que mais pesaram na decisão</figcaption></figure>
+          <p class="mini">No teste: acurácia {{ '%.1f'|format(r.metricas.acuracia*100) }}% · recall {{ '%.1f'|format(r.metricas.recall*100) }}% · AUC {{ '%.3f'|format(r.metricas.auc_roc) }}</p>
+        </article>
+      {% endfor %}
+      </div>
+
+      <details class="sobre" open>
+        <summary>Como interpretar</summary>
+        <ul>
+          <li><b>Probabilidade</b>: saída do modelo para "cardiomegalia". A linha vertical na barra é o <b>limiar</b>, escolhido na validação para equilibrar sensibilidade e especificidade.</li>
+          <li><b>Firmeza</b>: o quanto a probabilidade se afasta do limiar. Firmeza baixa = caso limítrofe.</li>
+          <li><b>Grad-CAM</b>: o esperado é calor sobre a <b>silhueta cardíaca</b>. Calor em bordas, letras ou marcações indica que o modelo pode estar usando um atalho.</li>
+          <li>Se os modelos discordam ou a firmeza é baixa, a imagem deve ir para revisão de um especialista.</li>
+        </ul>
+      </details>
+    {% elif not erro_modelos %}
+      <div class="vazio">
+        <p>Envie uma radiografia ou clique em um exemplo para ver:</p>
+        <ul><li>a decisão de cada modelo e a probabilidade;</li><li>o mapa Grad-CAM, que mostra onde o modelo olhou;</li><li>o desempenho de cada modelo no teste.</li></ul>
+      </div>
+    {% endif %}
+  </section>
+</main>
+
+<footer class="rodape">
+  ⚠ Protótipo acadêmico (FIAP · CardioIA · Grupo 66). Ferramenta de <b>apoio</b> à decisão: não substitui avaliação médica nem laudo radiológico.
+  Dados: NIH ChestX-ray14. Nenhuma imagem enviada é armazenada.
+</footer>
+
+<script>
+  // mostra o nome do arquivo escolhido e aceita arrastar-e-soltar
+  const zona = document.getElementById('zona'), entrada = document.getElementById('arquivo'), texto = document.getElementById('zona-texto');
+  entrada.addEventListener('change', () => { if (entrada.files.length) { texto.textContent = entrada.files[0].name; zona.classList.add('escolhido'); } });
+  ['dragenter', 'dragover'].forEach(e => zona.addEventListener(e, ev => { ev.preventDefault(); zona.classList.add('arrastando'); }));
+  ['dragleave', 'drop'].forEach(e => zona.addEventListener(e, ev => { ev.preventDefault(); zona.classList.remove('arrastando'); }));
+  zona.addEventListener('drop', ev => { entrada.files = ev.dataTransfer.files; entrada.dispatchEvent(new Event('change')); });
+  document.querySelectorAll('form').forEach(f => f.addEventListener('submit', () => document.body.classList.add('carregando')));
+</script>
+</body>
+</html>

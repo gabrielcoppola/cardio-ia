@@ -26,7 +26,8 @@ pasta dentro de `src/`, `document/` e `assets/`.
 
 | Fase | Tema | Onde está |
 |------|------|-----------|
-| **3** | [Monitoramento contínuo com IoT: Edge, Fog e Cloud](#fase-3--monitoramento-contínuo-iot-edge-fog-e-cloud) | `src/fase3/` |
+| **4** | [Assistente Cardiológico Virtual: visão computacional em radiografias](#fase-4--assistente-cardiológico-virtual-visão-computacional) | `src/fase4/` |
+| 3 | [Monitoramento contínuo com IoT: Edge, Fog e Cloud](#fase-3--monitoramento-contínuo-iot-edge-fog-e-cloud) | `src/fase3/` |
 | 2 | [Diagnóstico automatizado: IA no estetoscópio digital](#fase-2--diagnóstico-automatizado-ia-no-estetoscópio-digital) | `src/fase2/` |
 
 ## 📄 Relatórios
@@ -35,12 +36,147 @@ Os relatórios ficam na pasta [`document/`](document/), separados por fase:
 
 | Fase | Relatório | Arquivo |
 |------|-----------|---------|
-| **3** | **Parte 1 — Edge Computing:** fluxo de funcionamento, armazenamento em SPIFFS e lógica de resiliência offline | [`document/fase3/relatorio_parte1_edge.md`](document/fase3/relatorio_parte1_edge.md) |
-| **3** | **Parte 2 — Fog/Cloud:** MQTT, configuração do broker, dashboard Node-RED, segurança e evidências (prints) | [`document/fase3/relatorio_parte2_mqtt_dashboard.md`](document/fase3/relatorio_parte2_mqtt_dashboard.md) |
+| **4** | **Parte 1 — Pré-processamento de imagens:** etapas do pipeline e justificativa de cada escolha | [`document/fase4/relatorio_parte1_preprocessamento.md`](document/fase4/relatorio_parte1_preprocessamento.md) ([PDF](document/fase4/relatorio_parte1_preprocessamento.pdf)) |
+| **4** | **Parte 2 — CNN e Transfer Learning:** prints das métricas, Grad-CAM e tabela de resultados | [`assets/fase4/`](assets/fase4/) |
+| 3 | Parte 1 — Edge Computing: fluxo de funcionamento, armazenamento em SPIFFS e lógica de resiliência offline | [`document/fase3/relatorio_parte1_edge.md`](document/fase3/relatorio_parte1_edge.md) |
+| 3 | Parte 2 — Fog/Cloud: MQTT, configuração do broker, dashboard Node-RED, segurança e evidências (prints) | [`document/fase3/relatorio_parte2_mqtt_dashboard.md`](document/fase3/relatorio_parte2_mqtt_dashboard.md) |
 | 2 | Notebook do classificador renderizado (abre no navegador, sem Jupyter) | [`document/fase2/classificador_risco.html`](document/fase2/classificador_risco.html) |
 | 2 | Saída completa da extração de sintomas (Parte 1) | [`document/fase2/other/relatorio_parte1.txt`](document/fase2/other/relatorio_parte1.txt) |
 
 Os prints usados como evidência ficam em [`assets/`](assets/), também separados por fase.
+
+
+---
+
+## Fase 4 — Assistente Cardiológico Virtual (Visão Computacional)
+
+🔗 **Notebooks no Colab:**
+[Parte 1 — pré-processamento](https://colab.research.google.com/github/gabrielcoppola/cardio-ia/blob/main/src/fase4/parte1_preprocessamento/01_preprocessamento_imagens.ipynb) ·
+[Parte 2 — CNN e Transfer Learning](https://colab.research.google.com/github/gabrielcoppola/cardio-ia/blob/main/src/fase4/parte2_classificacao/02_classificacao_cnn.ipynb)
+
+A Fase 4 leva o CardioIA para as **imagens médicas**. O protótipo recebe uma radiografia de
+tórax e responde a uma pergunta cardiológica concreta: **há sinais de cardiomegalia (coração
+aumentado)?** A base é o **NIH ChestX-ray14** (112.120 radiografias, 14 achados), o dataset
+público indicado no enunciado. Dos 14 achados, cardiomegalia é o único diretamente cardíaco,
+e por isso a tarefa ficou binária: **Cardiomegalia × Normal**.
+
+**Parte 1 — Pré-processamento.** O pipeline converte qualquer entrada (PNG de 8 ou 16 bits,
+RGBA, NPZ) para cinza 8 bits. Depois, **quadra a imagem com bordas pretas antes de
+redimensionar** para 224×224: esticar a imagem mudaria a proporção coração/tórax, que é
+exatamente o critério clínico da cardiomegalia (índice cardiotorácico). Em seguida aplica
+**CLAHE** para realçar a silhueta cardíaca, balanceia as classes 1:1 (há ~20 normais para cada
+cardiomegalia) e separa treino, validação e teste **sem vazamento**: pacientes não se repetem
+entre conjuntos, e o hash de cada imagem confirma que nenhuma foi duplicada. A normalização
+fica **dentro dos modelos**, como camada, para que o protótipo aplique exatamente a mesma
+transformação do treino.
+
+**Parte 2 — Classificação com CNN.** Duas abordagens, avaliadas no mesmo conjunto de teste:
+
+| Abordagem | Arquitetura | Treino |
+|---|---|---|
+| **CNN do zero** | 4 blocos (2× Conv 3×3 + BatchNorm + ReLU, MaxPool), 32→256 filtros, Global Average Pooling, ~1,2 M parâmetros | Adam 1e-3, EarlyStopping por AUC de validação |
+| **Transfer Learning** | ResNet50 pré-treinada no ImageNet (VGG16 opcional), cinza replicado em 3 canais + normalização do ImageNet | estágio 1: só o topo (1e-3); estágio 2: *fine-tuning* do bloco `conv5` (1e-5) |
+
+O aumento de dados usa rotação, translação, zoom e contraste, mas **não usa espelhamento
+horizontal**: o coração fica à esquerda, e uma radiografia espelhada simularia dextrocardia.
+O limiar de decisão é escolhido **na validação** (índice de Youden) e só então aplicado ao teste.
+
+**Interpretabilidade.** Cada previsão vem acompanhada de um **Grad-CAM**, que mostra onde o
+modelo olhou. É a continuação direta do achado da Fase 2 ("o modelo acerta pelo motivo
+errado"): calor sobre a silhueta cardíaca é o esperado, e calor em bordas, letras ou marcadores
+do aparelho denuncia um atalho.
+
+**Protótipo.** Uma interface web em **Flask** recebe a radiografia (ou um exemplo do conjunto de
+teste com um clique) e mostra a decisão dos dois modelos, a probabilidade com o limiar marcado na
+barra, a firmeza da decisão, o Grad-CAM e um aviso quando os modelos discordam. A rota
+`/api/analisar` devolve o mesmo resultado em JSON, pronto para um app mobile. O notebook 02
+também tem uma versão do protótipo dentro do próprio Colab.
+
+<p align="center">
+<img src="assets/fase4/02_prototipo_web.png" alt="Protótipo web do CardioIA" width=85%>
+</p>
+
+### 📄 Relatórios e evidências da Fase 4
+
+- **Parte 1 — Pré-processamento:** [`document/fase4/relatorio_parte1_preprocessamento.md`](document/fase4/relatorio_parte1_preprocessamento.md)
+  (também em [PDF](document/fase4/relatorio_parte1_preprocessamento.pdf)). Descreve as etapas e
+  justifica cada escolha.
+- **Prints das métricas:** em [`assets/fase4/`](assets/fase4/), gerados pelo notebook 02: matrizes
+  de confusão, métricas lado a lado com curva ROC, curvas de treino, Grad-CAM e tabela de métricas
+  (`02_tabela_metricas.md`).
+
+### 🔧 Como executar a Fase 4
+
+**1. Notebooks (Google Colab, recomendado)**
+
+1. Abra o notebook da Parte 1 pelo link acima, escolha `Ambiente de execução → Alterar tipo → T4 GPU`
+   e rode **Executar tudo**. Autorize o acesso ao Google Drive: os resultados ficam em
+   `MyDrive/CardioIA_Fase4/`. O download do dataset (MedMNIST+, ~4 GB) leva alguns minutos.
+2. Abra o notebook da Parte 2 e rode **Executar tudo** (~15–25 min com GPU).
+3. Copie do Drive para o repositório:
+
+   | De `MyDrive/CardioIA_Fase4/` | Para |
+   |---|---|
+   | `figuras/*` | `assets/fase4/` |
+   | `modelos/*` (`metadata.json` + `.keras`) | `src/fase4/prototipo/modelos/` |
+   | `exemplos/*` | `src/fase4/prototipo/static/exemplos/` |
+
+> Para usar os PNGs originais do Kaggle (1024 px) em vez do MedMNIST+, mude `FONTE = "kaggle"`
+> na configuração do notebook 01. Com `FONTE = "local"`, ele lê qualquer pasta no formato do NIH.
+> Fora do Colab, dentro do repositório, os notebooks gravam os dados em `dados/fase4/` (fora do
+> git), as figuras em `assets/fase4/` e os modelos direto na pasta do protótipo.
+
+**2. Protótipo web (local)**
+
+```bash
+pip install -r config/requirements.txt
+python src/fase4/prototipo/app.py
+```
+
+Abra `http://127.0.0.1:5000`, envie uma radiografia ou clique em um dos exemplos.
+
+```bash
+# API JSON (para integração com app mobile)
+curl -F "imagem=@minha_radiografia.png" http://127.0.0.1:5000/api/analisar
+```
+
+**3. Tudo de uma vez (local, com nbconvert)**
+
+```bash
+bash scripts/fase4_executar_tudo.sh
+```
+
+### 📊 Resultados
+
+<!-- Copie aqui a tabela de assets/fase4/02_tabela_metricas.md depois de rodar o notebook 02 -->
+
+| Modelo | Acurácia | Precisão | Recall | Especificidade | F1-score | AUC-ROC |
+|---|---|---|---|---|---|---|
+| CNN do zero | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| Transfer Learning (ResNet50) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+
+<p align="center">
+<img src="assets/fase4/02_matrizes_confusao.png" alt="Matrizes de confusão" width=70%>
+</p>
+<p align="center">
+<img src="assets/fase4/02_comparacao_metricas_roc.png" alt="Métricas e curva ROC" width=90%>
+</p>
+<p align="center">
+<img src="assets/fase4/02_gradcam_exemplos.png" alt="Grad-CAM" width=60%>
+</p>
+
+**Como ler.** Em triagem de cardiomegalia, **recall (sensibilidade)** e AUC pesam mais que a
+acurácia: um coração aumentado que passa como normal custa mais que um ecocardiograma a mais.
+O notebook 02 traz a tabela de limiares com o custo, em alarmes falsos, de perder menos casos.
+É a mesma lógica da Fase 2: **o limiar é uma decisão clínica, não estatística.**
+
+| Limitação | Para onde vai |
+|---|---|
+| Rótulos do NIH extraídos dos laudos por mineração de texto (com ruído) | validar em um subconjunto revisado por radiologista |
+| Classes balanceadas 1:1, longe da prevalência real | recalibrar o limiar com a prevalência do serviço |
+| Uma única patologia | multirrótulo com os 14 achados, ou integrar o ECG da Fase 1 |
+| 224 px perde detalhes finos | resoluções maiores para achados pequenos |
+| Grad-CAM é uma aproximação | auditoria sistemática: % do calor dentro da área cardíaca |
 
 
 ---
@@ -342,15 +478,15 @@ Dentre os arquivos e pastas presentes na raiz do projeto, definem-se:
 
 - <b>.github</b>: Nesta pasta ficarão os arquivos de configuração específicos do GitHub que ajudam a gerenciar e automatizar processos no repositório.
 
-- <b>assets</b>: aqui estão os arquivos relacionados a elementos não-estruturados deste repositório, como imagens. Contém o logo da FIAP e uma subpasta por fase: em `fase2/`, os gráficos gerados pelo notebook; em `fase3/`, os prints do Wokwi, do flow e do dashboard.
+- <b>assets</b>: aqui estão os arquivos relacionados a elementos não-estruturados deste repositório, como imagens. Contém o logo da FIAP e uma subpasta por fase: em `fase2/`, os gráficos gerados pelo notebook; em `fase3/`, os prints do Wokwi, do flow e do dashboard; em `fase4/`, as figuras e prints de métricas gerados pelos notebooks de visão computacional.
 
 - <b>config</b>: Posicione aqui arquivos de configuração que são usados para definir parâmetros e ajustes do projeto. Contém o `requirements.txt` com as versões das bibliotecas Python.
 
-- <b>document</b>: aqui estão todos os documentos do projeto que as atividades poderão pedir, em uma subpasta por fase. Em `fase3/`, os relatórios das Partes 1 e 2. Em `fase2/`, o notebook renderizado (`classificador_risco.html`, abre sem Jupyter), o roteiro do vídeo e, na subpasta "other", a saída completa da Parte 1 e o resultado em formato tabular.
+- <b>document</b>: aqui estão todos os documentos do projeto que as atividades poderão pedir, em uma subpasta por fase. Em `fase4/`, o relatório de pré-processamento (Markdown e PDF). Em `fase3/`, os relatórios das Partes 1 e 2. Em `fase2/`, o notebook renderizado (`classificador_risco.html`, abre sem Jupyter), o roteiro do vídeo e, na subpasta "other", a saída completa da Parte 1 e o resultado em formato tabular.
 
-- <b>scripts</b>: Posicione aqui scripts auxiliares para tarefas específicas do seu projeto. Contém o `fase2_executar_tudo.sh`, que roda as duas partes da Fase 2 de ponta a ponta.
+- <b>scripts</b>: Posicione aqui scripts auxiliares para tarefas específicas do seu projeto. Contém o `fase2_executar_tudo.sh` e o `fase4_executar_tudo.sh`, que rodam cada fase de ponta a ponta.
 
-- <b>src</b>: Todo o código fonte criado para o desenvolvimento do projeto ao longo das 7 fases, em uma subpasta por fase. Em `fase3/`: o firmware do ESP32 de cada parte (com o circuito do Wokwi) e o flow do Node-RED. Em `fase2/`: `dados/` (as quatro bases), `parte1_extracao/` (extrator de sintomas) e `parte2_classificador/` (notebook do classificador).
+- <b>src</b>: Todo o código fonte criado para o desenvolvimento do projeto ao longo das 7 fases, em uma subpasta por fase. Em `fase4/`: `parte1_preprocessamento/` e `parte2_classificacao/` (notebooks Colab) e `prototipo/` (aplicação Flask com Grad-CAM). Em `fase3/`: o firmware do ESP32 de cada parte (com o circuito do Wokwi) e o flow do Node-RED. Em `fase2/`: `dados/` (as quatro bases), `parte1_extracao/` (extrator de sintomas) e `parte2_classificador/` (notebook do classificador).
 
 - <b>README.md</b>: arquivo que serve como guia e explicação geral sobre o projeto (o mesmo que você está lendo agora).
 
@@ -362,7 +498,8 @@ cardioia-fiap/
 │   ├── fase2/
 │   │   ├── matriz_confusao.png
 │   │   └── termos_decisivos.png
-│   └── fase3/                          prints do Wokwi, do flow e do dashboard
+│   ├── fase3/                          prints do Wokwi, do flow e do dashboard
+│   └── fase4/                          figuras do pipeline, métricas, ROC e Grad-CAM
 ├── config/
 │   └── requirements.txt
 ├── document/
@@ -372,11 +509,15 @@ cardioia-fiap/
 │   │   └── other/
 │   │       ├── diagnosticos.csv
 │   │       └── relatorio_parte1.txt
-│   └── fase3/
-│       ├── relatorio_parte1_edge.md          relatório da Parte 1 (Edge)
-│       └── relatorio_parte2_mqtt_dashboard.md  relatório da Parte 2 (MQTT + dashboard)
+│   ├── fase3/
+│   │   ├── relatorio_parte1_edge.md          relatório da Parte 1 (Edge)
+│   │   └── relatorio_parte2_mqtt_dashboard.md  relatório da Parte 2 (MQTT + dashboard)
+│   └── fase4/
+│       ├── relatorio_parte1_preprocessamento.md  relatório da Parte 1 (pré-processamento)
+│       └── relatorio_parte1_preprocessamento.pdf
 ├── scripts/
-│   └── fase2_executar_tudo.sh
+│   ├── fase2_executar_tudo.sh
+│   └── fase4_executar_tudo.sh
 ├── src/
 │   ├── fase2/
 │   │   ├── dados/
@@ -388,17 +529,28 @@ cardioia-fiap/
 │   │   │   └── extrator_sintomas.py
 │   │   └── parte2_classificador/
 │   │       └── classificador_risco.ipynb
-│   └── fase3/
-│       ├── parte1_edge/                ESP32: coleta, alertas locais e fila offline
-│       │   ├── sketch.ino
-│       │   ├── diagram.json
-│       │   └── libraries.txt
-│       ├── parte2_mqtt/                ESP32: + Wi-Fi, MQTT, Last Will e NTP
-│       │   ├── sketch.ino
-│       │   ├── diagram.json
-│       │   └── libraries.txt
-│       └── node-red/
-│           └── flows.json              dashboard: gráficos, gauges, alerta e notificação
+│   ├── fase3/
+│   │   ├── parte1_edge/                ESP32: coleta, alertas locais e fila offline
+│   │   │   ├── sketch.ino
+│   │   │   ├── diagram.json
+│   │   │   └── libraries.txt
+│   │   ├── parte2_mqtt/                ESP32: + Wi-Fi, MQTT, Last Will e NTP
+│   │   │   ├── sketch.ino
+│   │   │   ├── diagram.json
+│   │   │   └── libraries.txt
+│   │   └── node-red/
+│   │       └── flows.json              dashboard: gráficos, gauges, alerta e notificação
+│   └── fase4/
+│       ├── parte1_preprocessamento/
+│       │   └── 01_preprocessamento_imagens.ipynb   NIH ChestX-ray14 → 224 px, CLAHE, splits
+│       ├── parte2_classificacao/
+│       │   └── 02_classificacao_cnn.ipynb          CNN do zero × ResNet50, métricas, Grad-CAM
+│       └── prototipo/                  interface web Flask + API JSON
+│           ├── app.py
+│           ├── cardioia_visao.py       pré-processamento e Grad-CAM (fonte única)
+│           ├── templates/index.html
+│           ├── static/                 estilo e exemplos do conjunto de teste
+│           └── modelos/                metadata.json + modelos .keras
 ├── .gitattributes
 ├── .gitignore
 └── README.md
@@ -407,6 +559,9 @@ cardioia-fiap/
 
 ## 🗃 Histórico de lançamentos
 
+* 0.4.0 - 02/12/2026
+    * Fase 4 completa: pré-processamento do NIH ChestX-ray14 (Cardiomegalia × Normal), CNN do zero, Transfer Learning com ResNet50 e Grad-CAM
+    * Protótipo web em Flask com API JSON e relatório de pré-processamento
 * 0.3.0 - 03/11/2026
     * Fase 3 completa: wearable ESP32 com fila offline em SPIFFS (Parte 1) e MQTT + dashboard Node-RED (Parte 2)
     * Repositório renomeado para `cardioia-fiap` e reorganizado com uma subpasta por fase

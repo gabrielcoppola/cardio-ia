@@ -15,6 +15,11 @@
 !src/fase2/dados/*.csv
 !document/fase2/other/*.csv
 
+# --- Fase 4: dataset baixado/processado pelos notebooks (gerado, ~GBs) ---
+dados/
+*.npz
+*.part
+
 # --- Python ---
 __pycache__/
 *.py[cod]

@@ -4,3 +4,10 @@ numpy>=1.24
 scikit-learn>=1.3
 matplotlib>=3.7
 jupyter>=1.0
+
+# CardioIA - Fase 4 (visão computacional: notebooks e protótipo Flask)
+tensorflow>=2.16
+opencv-python-headless>=4.8
+flask>=3.0
+kagglehub>=0.3      # opcional: FONTE="kaggle" no notebook 01
+ipywidgets>=8.0     # opcional: upload no protótipo do notebook fora do Colab
