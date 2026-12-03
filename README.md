@@ -8,7 +8,7 @@
 
 # CardioIA
 
-## Grupo 66
+## Grupo 69
 
 ## 👨‍🎓 Integrantes:
 - <a href="https://github.com/gabrielcoppola">Gabriel Coppola</a>
@@ -37,7 +37,9 @@ Os relatórios ficam na pasta [`document/`](document/), separados por fase:
 | Fase | Relatório | Arquivo |
 |------|-----------|---------|
 | **4** | **Parte 1 — Pré-processamento de imagens:** etapas do pipeline e justificativa de cada escolha | [`document/fase4/relatorio_parte1_preprocessamento.md`](document/fase4/relatorio_parte1_preprocessamento.md) ([PDF](document/fase4/relatorio_parte1_preprocessamento.pdf)) |
-| **4** | **Parte 2 — CNN e Transfer Learning:** prints das métricas, Grad-CAM e tabela de resultados | [`assets/fase4/`](assets/fase4/) |
+| **4** | **Parte 1 — Notebook renderizado** com todas as saídas (abre no navegador, sem Jupyter) | [`document/fase4/01_preprocessamento_imagens.html`](document/fase4/01_preprocessamento_imagens.html) |
+| **4** | **Parte 2 — Notebook renderizado:** treino, métricas, Grad-CAM e protótipo no notebook | [`document/fase4/02_classificacao_cnn.html`](document/fase4/02_classificacao_cnn.html) |
+| **4** | **Parte 2 — Prints das métricas:** matrizes de confusão, ROC, curvas de treino, Grad-CAM e tabela de resultados | [`assets/fase4/`](assets/fase4/) |
 | 3 | Parte 1 — Edge Computing: fluxo de funcionamento, armazenamento em SPIFFS e lógica de resiliência offline | [`document/fase3/relatorio_parte1_edge.md`](document/fase3/relatorio_parte1_edge.md) |
 | 3 | Parte 2 — Fog/Cloud: MQTT, configuração do broker, dashboard Node-RED, segurança e evidências (prints) | [`document/fase3/relatorio_parte2_mqtt_dashboard.md`](document/fase3/relatorio_parte2_mqtt_dashboard.md) |
 | 2 | Notebook do classificador renderizado (abre no navegador, sem Jupyter) | [`document/fase2/classificador_risco.html`](document/fase2/classificador_risco.html) |
@@ -90,17 +92,17 @@ do aparelho denuncia um atalho.
 teste com um clique) e mostra a decisão dos dois modelos, a probabilidade com o limiar marcado na
 barra, a firmeza da decisão, o Grad-CAM e um aviso quando os modelos discordam. A rota
 `/api/analisar` devolve o mesmo resultado em JSON, pronto para um app mobile. O notebook 02
-também tem uma versão do protótipo dentro do próprio Colab.
-
-<p align="center">
-<img src="assets/fase4/02_prototipo_web.png" alt="Protótipo web do CardioIA" width=85%>
-</p>
+também tem uma versão do protótipo dentro do próprio Colab. Veja o protótipo em funcionamento no
+fim da seção [Resultados](#-resultados).
 
 ### 📄 Relatórios e evidências da Fase 4
 
 - **Parte 1 — Pré-processamento:** [`document/fase4/relatorio_parte1_preprocessamento.md`](document/fase4/relatorio_parte1_preprocessamento.md)
   (também em [PDF](document/fase4/relatorio_parte1_preprocessamento.pdf)). Descreve as etapas e
   justifica cada escolha.
+- **Notebooks renderizados** (com todas as saídas da execução no Colab, abrem sem Jupyter):
+  [`01_preprocessamento_imagens.html`](document/fase4/01_preprocessamento_imagens.html) e
+  [`02_classificacao_cnn.html`](document/fase4/02_classificacao_cnn.html), em `document/fase4/`.
 - **Prints das métricas:** em [`assets/fase4/`](assets/fase4/), gerados pelo notebook 02: matrizes
   de confusão, métricas lado a lado com curva ROC, curvas de treino, Grad-CAM e tabela de métricas
   (`02_tabela_metricas.md`).
@@ -148,12 +150,19 @@ bash scripts/fase4_executar_tudo.sh
 
 ### 📊 Resultados
 
-<!-- Copie aqui a tabela de assets/fase4/02_tabela_metricas.md depois de rodar o notebook 02 -->
+Os números abaixo vêm do **conjunto de teste**: 1.164 radiografias (582 com cardiomegalia e 582
+normais) que não foram usadas no treino (3.900) nem na escolha do limiar, feita na validação (480).
+Fonte: [`assets/fase4/02_tabela_metricas.md`](assets/fase4/02_tabela_metricas.md).
 
-| Modelo | Acurácia | Precisão | Recall | Especificidade | F1-score | AUC-ROC |
-|---|---|---|---|---|---|---|
-| CNN do zero | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| Transfer Learning (ResNet50) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| Modelo | Limiar | Acurácia | Precisão | Recall (sensib.) | Especificidade | F1-score | AUC-ROC |
+|---|---|---|---|---|---|---|---|
+| **CNN do zero** (recomendado) | 0,388 | **78,6%** | 74,0% | **88,3%** | 68,9% | **0,805** | **0,865** |
+| Transfer Learning (ResNet50) | 0,480 | 77,3% | **75,9%** | 80,1% | **74,6%** | 0,779 | 0,856 |
+
+| Matriz de confusão (teste) | Cardiomegalias detectadas | Cardiomegalias perdidas | Normais corretos | Alarmes falsos |
+|---|---|---|---|---|
+| CNN do zero | 514 | **68** | 401 | 181 |
+| Transfer Learning (ResNet50) | 466 | 116 | 434 | **148** |
 
 <p align="center">
 <img src="assets/fase4/02_matrizes_confusao.png" alt="Matrizes de confusão" width=70%>
@@ -161,22 +170,88 @@ bash scripts/fase4_executar_tudo.sh
 <p align="center">
 <img src="assets/fase4/02_comparacao_metricas_roc.png" alt="Métricas e curva ROC" width=90%>
 </p>
+
+#### O que os números mostram
+
+**1. Os dois modelos empatam na capacidade de separar as classes.** A AUC é 0,865 contra 0,856. A
+diferença (0,009) é menor que o erro-padrão da AUC para 582 + 582 imagens (cerca de 0,01). Nenhum dos
+dois é "o melhor" com segurança.
+
+**2. A vantagem da CNN em recall vem do limiar, não da arquitetura.** O limiar escolhido na
+validação para a CNN (0,388) ficou mais baixo. No limiar de 0,5, a CNN detecta 466 cardiomegalias
+e perde 116, **os mesmos números** do ResNet50. O ganho de 48 casos detectados custa 33 alarmes
+falsos a mais. Foi uma troca de política de triagem, não um modelo que "enxerga melhor".
+
+**3. O Transfer Learning não rendeu o esperado, e as curvas mostram o motivo.** No *fine-tuning*, a
+AUC de treino do ResNet50 sobe até 0,96 enquanto a de validação estaciona em 0,85, e a perda de
+validação volta a subir no fim: o modelo começou a decorar o treino. As características do ImageNet
+(fotos coloridas de objetos) estão longe de radiografias em tons de cinza, e 3.900 imagens bastam
+para uma CNN pequena aprender do zero. A CNN simples teve uma distância bem menor entre treino e
+validação (~0,90 × 0,86).
+
 <p align="center">
-<img src="assets/fase4/02_gradcam_exemplos.png" alt="Grad-CAM" width=60%>
+<img src="assets/fase4/02_curvas_cnn_simples.png" alt="Curvas de treino da CNN do zero" width=90%>
+<img src="assets/fase4/02_curvas_transfer_resnet50.png" alt="Curvas de treino do ResNet50" width=90%>
 </p>
 
-**Como ler.** Em triagem de cardiomegalia, **recall (sensibilidade)** e AUC pesam mais que a
-acurácia: um coração aumentado que passa como normal custa mais que um ecocardiograma a mais.
-O notebook 02 traz a tabela de limiares com o custo, em alarmes falsos, de perder menos casos.
-É a mesma lógica da Fase 2: **o limiar é uma decisão clínica, não estatística.**
+**4. O achado: quem vence nos números olha para o lugar errado com mais frequência.** No Grad-CAM, o
+ResNet50 concentra o calor sobre a **silhueta cardíaca** nos quatro exemplos. A CNN do zero só faz
+isso no normal correto (segunda linha). Nos outros casos, o calor vai para o hilo e o mediastino
+superior e, no alarme falso (última linha), para os **campos pulmonares**: a CNN decide
+"cardiomegalia" olhando para o pulmão. É o mesmo padrão da Fase 2: **acertar não
+prova que o modelo entendeu a questão**. A amostra tem só quatro imagens, então isso é um indício e
+não uma conclusão. A próxima etapa seria medir, em todo o teste, a fração do calor que cai dentro da
+área cardíaca.
+
+<p align="center">
+<img src="assets/fase4/02_gradcam_exemplos.png" alt="Grad-CAM: CNN do zero × ResNet50" width=60%>
+</p>
+
+**5. Os modelos são sensíveis ao contraste da entrada.** Durante a integração do protótipo, os
+exemplos (que já estavam pré-processados) receberam o CLAHE uma segunda vez. Para a mesma radiografia
+normal, a CNN foi de 0,86 para 0,24 de probabilidade, e uma cardiomegalia caiu de 0,45 para 0,12. O
+erro foi corrigido, mas mostra que a **padronização da entrada** é requisito clínico: uma radiografia
+de outro aparelho, com outro contraste, pode mudar a resposta. Por isso o pré-processamento fica em
+um único arquivo, usado pelo treino e pelo protótipo.
+
+**Escolha para o protótipo.** O notebook marca a CNN do zero como recomendada (maior AUC e recall),
+mas o protótipo **mostra sempre os dois modelos** e avisa quando eles discordam. Com desempenho
+empatado e atenção em lugares diferentes, a discordância é exatamente o caso que deve ir para um
+especialista.
+
+#### O limiar de decisão (CNN do zero)
+
+| Limiar | Acurácia | Sensibilidade | Especificidade | Cardiomegalias perdidas | Alarmes falsos |
+|---|---|---|---|---|---|
+| 0,70 | 74,9% | 62,7% | 87,1% | 217 | 75 |
+| 0,50 | 77,8% | 80,1% | 75,6% | 116 | 142 |
+| 0,40 | 78,6% | 87,5% | 69,8% | 73 | 176 |
+| **0,388** (escolhido na validação) | **78,6%** | **88,3%** | **68,9%** | **68** | **181** |
+| 0,30 | 76,7% | 93,3% | 60,1% | 39 | 232 |
+| 0,20 | 74,1% | 96,6% | 51,7% | 20 | 281 |
+
+Descer o limiar de 0,388 para 0,20 reduz as cardiomegalias perdidas de 68 para 20, ao custo de 100
+alarmes falsos a mais. Em triagem, um ecocardiograma a mais custa menos que um coração aumentado
+liberado como normal. É a mesma lógica da Fase 2: **o limiar é uma decisão clínica, não estatística.**
+
+#### Protótipo em funcionamento
+
+<p align="center">
+<img src="assets/fase4/02_prototipo_web.png" alt="Protótipo web do CardioIA analisando uma cardiomegalia do teste" width=85%>
+</p>
+
+Exemplo `test_000014` (cardiomegalia real): os dois modelos concordam, a CNN com firmeza baixa (45,4%,
+logo acima do limiar 0,39) e o ResNet50 com firmeza moderada (63,2%). O Grad-CAM do ResNet50 cobre a
+área cardíaca, e o da CNN se concentra no mediastino.
 
 | Limitação | Para onde vai |
 |---|---|
 | Rótulos do NIH extraídos dos laudos por mineração de texto (com ruído) | validar em um subconjunto revisado por radiologista |
 | Classes balanceadas 1:1, longe da prevalência real | recalibrar o limiar com a prevalência do serviço |
+| *Overfitting* no *fine-tuning* do ResNet50 | descongelar menos camadas, mais aumento de dados, backbone pré-treinado em radiografias (ex.: DenseNet121 do CheXNet) |
+| Atenção da CNN fora do coração em parte dos casos | auditoria sistemática do Grad-CAM (% do calor na área cardíaca) |
+| Sensibilidade a variações de contraste | testar com radiografias de outros aparelhos; aumento de dados com mais variação de contraste |
 | Uma única patologia | multirrótulo com os 14 achados, ou integrar o ECG da Fase 1 |
-| 224 px perde detalhes finos | resoluções maiores para achados pequenos |
-| Grad-CAM é uma aproximação | auditoria sistemática: % do calor dentro da área cardíaca |
 
 
 ---
@@ -265,8 +340,8 @@ Os relatórios entregues nesta fase estão em [`document/fase3/`](document/fase3
 
 | Tópico | Conteúdo |
 |---|---|
-| `cardioia/g66/p001/vitais` | JSON por leitura: `seq`, `ts`, `temp`, `umid`, `bpm`, `alertas`, `atrasado`, `pendentes` |
-| `cardioia/g66/p001/status` | `online` / `offline` (retido; `offline` vem do Last Will) |
+| `cardioia/g69/p001/vitais` | JSON por leitura: `seq`, `ts`, `temp`, `umid`, `bpm`, `alertas`, `atrasado`, `pendentes` |
+| `cardioia/g69/p001/status` | `online` / `offline` (retido; `offline` vem do Last Will) |
 
 ### 📊 Evidências
 
@@ -482,7 +557,7 @@ Dentre os arquivos e pastas presentes na raiz do projeto, definem-se:
 
 - <b>config</b>: Posicione aqui arquivos de configuração que são usados para definir parâmetros e ajustes do projeto. Contém o `requirements.txt` com as versões das bibliotecas Python.
 
-- <b>document</b>: aqui estão todos os documentos do projeto que as atividades poderão pedir, em uma subpasta por fase. Em `fase4/`, o relatório de pré-processamento (Markdown e PDF). Em `fase3/`, os relatórios das Partes 1 e 2. Em `fase2/`, o notebook renderizado (`classificador_risco.html`, abre sem Jupyter), o roteiro do vídeo e, na subpasta "other", a saída completa da Parte 1 e o resultado em formato tabular.
+- <b>document</b>: aqui estão todos os documentos do projeto que as atividades poderão pedir, em uma subpasta por fase. Em `fase4/`, o relatório de pré-processamento (Markdown e PDF) e os dois notebooks renderizados em HTML. Em `fase3/`, os relatórios das Partes 1 e 2. Em `fase2/`, o notebook renderizado (`classificador_risco.html`, abre sem Jupyter), o roteiro do vídeo e, na subpasta "other", a saída completa da Parte 1 e o resultado em formato tabular.
 
 - <b>scripts</b>: Posicione aqui scripts auxiliares para tarefas específicas do seu projeto. Contém o `fase2_executar_tudo.sh` e o `fase4_executar_tudo.sh`, que rodam cada fase de ponta a ponta.
 
@@ -513,6 +588,8 @@ cardioia-fiap/
 │   │   ├── relatorio_parte1_edge.md          relatório da Parte 1 (Edge)
 │   │   └── relatorio_parte2_mqtt_dashboard.md  relatório da Parte 2 (MQTT + dashboard)
 │   └── fase4/
+│       ├── 01_preprocessamento_imagens.html      notebook da Parte 1 renderizado
+│       ├── 02_classificacao_cnn.html             notebook da Parte 2 renderizado
 │       ├── relatorio_parte1_preprocessamento.md  relatório da Parte 1 (pré-processamento)
 │       └── relatorio_parte1_preprocessamento.pdf
 ├── scripts/
@@ -559,9 +636,11 @@ cardioia-fiap/
 
 ## 🗃 Histórico de lançamentos
 
-* 0.4.0 - 02/12/2026
+* 0.4.0 - 03/12/2026
     * Fase 4 completa: pré-processamento do NIH ChestX-ray14 (Cardiomegalia × Normal), CNN do zero, Transfer Learning com ResNet50 e Grad-CAM
     * Protótipo web em Flask com API JSON e relatório de pré-processamento
+    * Notebooks executados no Colab (com saídas) e renderizados em HTML
+    * Identificação corrigida para Grupo 69
 * 0.3.0 - 03/11/2026
     * Fase 3 completa: wearable ESP32 com fila offline em SPIFFS (Parte 1) e MQTT + dashboard Node-RED (Parte 2)
     * Repositório renomeado para `cardioia-fiap` e reorganizado com uma subpasta por fase

@@ -1,0 +1,84 @@
+{
+  "projeto": "CardioIA - Fase 4",
+  "tarefa": "Cardiomegalia x Normal (NIH ChestX-ray14)",
+  "img_size": 224,
+  "clahe": true,
+  "classes": [
+    "normal",
+    "cardiomegalia"
+  ],
+  "dataset": {
+    "treino": 3900,
+    "validacao": 480,
+    "teste": 1164
+  },
+  "modo_teste": false,
+  "gerado_em": "2026-12-03 13:49:08",
+  "modelos": {
+    "cnn_simples": {
+      "nome": "CNN simples (do zero)",
+      "arquivo": "cnn_simples.keras",
+      "tipo": "cnn_simples",
+      "limiar": 0.3884,
+      "metricas_teste": {
+        "limiar": 0.3884,
+        "acuracia": 0.7861,
+        "precisao": 0.7396,
+        "recall": 0.8832,
+        "especificidade": 0.689,
+        "f1": 0.805,
+        "auc_roc": 0.8649,
+        "vp": 514,
+        "fp": 181,
+        "vn": 401,
+        "fn": 68
+      },
+      "metricas_teste_limiar_05": {
+        "limiar": 0.5,
+        "acuracia": 0.7784,
+        "precisao": 0.7664,
+        "recall": 0.8007,
+        "especificidade": 0.756,
+        "f1": 0.7832,
+        "auc_roc": 0.8649,
+        "vp": 466,
+        "fp": 142,
+        "vn": 440,
+        "fn": 116
+      }
+    },
+    "transfer": {
+      "nome": "Transfer Learning (resnet50)",
+      "arquivo": "transfer_resnet50.keras",
+      "tipo": "resnet50",
+      "limiar": 0.4802,
+      "metricas_teste": {
+        "limiar": 0.4802,
+        "acuracia": 0.7732,
+        "precisao": 0.759,
+        "recall": 0.8007,
+        "especificidade": 0.7457,
+        "f1": 0.7793,
+        "auc_roc": 0.8559,
+        "vp": 466,
+        "fp": 148,
+        "vn": 434,
+        "fn": 116
+      },
+      "metricas_teste_limiar_05": {
+        "limiar": 0.5,
+        "acuracia": 0.7689,
+        "precisao": 0.7595,
+        "recall": 0.7869,
+        "especificidade": 0.7509,
+        "f1": 0.773,
+        "auc_roc": 0.8559,
+        "vp": 458,
+        "fp": 145,
+        "vn": 437,
+        "fn": 124
+      }
+    }
+  },
+  "modelo_recomendado": "cnn_simples"
+}

@@ -80,10 +80,12 @@ def png_base64(img_rgb_ou_cinza) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.tobytes()).decode()
 
 
-def analisar_imagem(bruta, com_imagens: bool = True) -> dict:
+def analisar_imagem(bruta, com_imagens: bool = True, ja_processada: bool = False) -> dict:
+    """ja_processada=True para imagens que já passaram pelo pipeline (os exemplos do
+    conjunto de teste): aplicar o CLAHE de novo mudaria o contraste e a resposta do modelo."""
     t0 = time.perf_counter()
     cinza = cv.para_cinza_uint8(bruta)
-    proc = cv.preprocessar_imagem(bruta, IMG_SIZE, clahe=USAR_CLAHE)
+    proc = cv.preprocessar_imagem(bruta, IMG_SIZE, clahe=USAR_CLAHE and not ja_processada)
     resultados = []
     for chave, modelo in MODELOS.items():
         info = METADATA["modelos"][chave]
@@ -102,6 +104,7 @@ def analisar_imagem(bruta, com_imagens: bool = True) -> dict:
         "resultados": resultados,
         "concordancia": len({r["classe"] for r in resultados}) == 1,
         "tempo_ms": round((time.perf_counter() - t0) * 1000),
+        "ja_processada": ja_processada,
     }
     if com_imagens:
         saida["original"] = png_base64(cinza)
@@ -114,19 +117,23 @@ def listar_exemplos():
 
 
 def ler_requisicao():
-    """Lê a imagem enviada (arquivo) ou o exemplo escolhido. Retorna (imagem, nome)."""
+    """Lê a imagem enviada (arquivo) ou o exemplo escolhido. Retorna (imagem, nome, ja_processada).
+
+    Os exemplos em static/exemplos/ foram salvos pelo notebook 02 já pré-processados
+    (224 px + CLAHE). Um envio pode declarar o mesmo com o campo ja_processada=1."""
     exemplo = request.form.get("exemplo")
     if exemplo:
         caminho = PASTA_EXEMPLOS / Path(exemplo).name          # Path(...).name impede ../
         if not caminho.exists():
             raise ValueError("Exemplo não encontrado.")
-        return cv2.imread(str(caminho), cv2.IMREAD_UNCHANGED), caminho.name
+        return cv2.imread(str(caminho), cv2.IMREAD_UNCHANGED), caminho.name, True
     arquivo = request.files.get("imagem")
     if arquivo is None or arquivo.filename == "":
         raise ValueError("Escolha uma radiografia para enviar.")
     if Path(arquivo.filename).suffix.lower() not in EXTENSOES:
         raise ValueError("Formato não suportado. Use PNG, JPG, BMP ou TIFF.")
-    return cv.ler_imagem_bytes(arquivo.read()), arquivo.filename
+    ja_processada = request.form.get("ja_processada") == "1"
+    return cv.ler_imagem_bytes(arquivo.read()), arquivo.filename, ja_processada
 
 
 # ----------------------------------------------------------------------------
@@ -147,8 +154,8 @@ def analisar():
     if not MODELOS:
         return pagina(erro="Nenhum modelo carregado. Veja as instruções abaixo."), 503
     try:
-        img, nome = ler_requisicao()
-        analise = analisar_imagem(img)
+        img, nome, ja_proc = ler_requisicao()
+        analise = analisar_imagem(img, ja_processada=ja_proc)
     except ValueError as e:
         return pagina(erro=str(e)), 400
     return pagina(analise=analise, nome_arquivo=nome)
@@ -159,8 +166,8 @@ def api_analisar():
     if not MODELOS:
         return jsonify({"erro": ERRO_MODELOS or "Nenhum modelo carregado."}), 503
     try:
-        img, nome = ler_requisicao()
-        analise = analisar_imagem(img, com_imagens=request.args.get("imagens") == "1")
+        img, nome, ja_proc = ler_requisicao()
+        analise = analisar_imagem(img, com_imagens=request.args.get("imagens") == "1", ja_processada=ja_proc)
     except ValueError as e:
         return jsonify({"erro": str(e)}), 400
     analise["arquivo"] = nome

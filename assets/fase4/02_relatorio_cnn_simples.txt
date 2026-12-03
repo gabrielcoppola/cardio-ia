@@ -1,0 +1,13 @@
+CNN simples (do zero) - conjunto de teste (limiar 0.388, escolhido na validação)
+
+               precision    recall  f1-score   support
+
+       normal      0.855     0.689     0.763       582
+cardiomegalia      0.740     0.883     0.805       582
+
+     accuracy                          0.786      1164
+    macro avg      0.797     0.786     0.784      1164
+ weighted avg      0.797     0.786     0.784      1164
+
+AUC-ROC: 0.865
+Especificidade: 0.689

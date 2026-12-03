@@ -1,0 +1,13 @@
+Transfer Learning (resnet50) - conjunto de teste (limiar 0.480, escolhido na validação)
+
+               precision    recall  f1-score   support
+
+       normal      0.789     0.746     0.767       582
+cardiomegalia      0.759     0.801     0.779       582
+
+     accuracy                          0.773      1164
+    macro avg      0.774     0.773     0.773      1164
+ weighted avg      0.774     0.773     0.773      1164
+
+AUC-ROC: 0.856
+Especificidade: 0.746

@@ -93,7 +93,7 @@
 
       <div class="imagens">
         <figure><img src="{{ analise.original }}" alt="Radiografia original"><figcaption>Original</figcaption></figure>
-        <figure><img src="{{ analise.processada }}" alt="Imagem pré-processada"><figcaption>Pré-processada (224 px, CLAHE)</figcaption></figure>
+        <figure><img src="{{ analise.processada }}" alt="Imagem pré-processada"><figcaption>{% if analise.ja_processada %}Já pré-processada (exemplo do teste){% else %}Pré-processada (224 px, CLAHE){% endif %}</figcaption></figure>
       </div>
 
       <div class="cartoes">
@@ -136,7 +136,7 @@
 </main>
 
 <footer class="rodape">
-  ⚠ Protótipo acadêmico (FIAP · CardioIA · Grupo 66). Ferramenta de <b>apoio</b> à decisão: não substitui avaliação médica nem laudo radiológico.
+  ⚠ Protótipo acadêmico (FIAP · CardioIA · Grupo 69). Ferramenta de <b>apoio</b> à decisão: não substitui avaliação médica nem laudo radiológico.
   Dados: NIH ChestX-ray14. Nenhuma imagem enviada é armazenada.
 </footer>
 

@@ -1,10 +1,12 @@
 # CardioIA — Fase 4 · Parte 1
 ## Relatório: pré-processamento e organização das imagens
 
-**Grupo 66** · Gabriel Coppola · Tutor: Leonardo Ruiz
+**Grupo 69** · Gabriel Coppola · Tutor: Leonardo Ruiz
 
 Código: [`src/fase4/parte1_preprocessamento/01_preprocessamento_imagens.ipynb`](../../src/fase4/parte1_preprocessamento/01_preprocessamento_imagens.ipynb)
 · funções comuns: [`src/fase4/prototipo/cardioia_visao.py`](../../src/fase4/prototipo/cardioia_visao.py)
+
+Abrir no Google Colab: [Parte 1 — pré-processamento](https://colab.research.google.com/github/gabrielcoppola/cardio-ia/blob/main/src/fase4/parte1_preprocessamento/01_preprocessamento_imagens.ipynb) · [Parte 2 — CNN e Transfer Learning](https://colab.research.google.com/github/gabrielcoppola/cardio-ia/blob/main/src/fase4/parte2_classificacao/02_classificacao_cnn.ipynb) · notebook renderizado: [`01_preprocessamento_imagens.html`](01_preprocessamento_imagens.html)
 
 ---
 
